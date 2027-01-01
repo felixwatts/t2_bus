@@ -192,6 +192,13 @@ async fn run() -> Result<(), Error> {
                     ResolvedBusAddr::Tcp(addr) => {
                         builder = builder.serve_tcp(addr.parse::<SocketAddr>()?);
                     }
+                    #[cfg(not(unix))]
+                    ResolvedBusAddr::Unix(_) => {
+                        return Err(Error(
+                            "Unix sockets are unavailable on this platform".into(),
+                        ))
+                    }
+                    #[cfg(unix)]
                     ResolvedBusAddr::Unix(addr) => {
                         builder = builder.serve_unix_socket(addr);
                     }
@@ -300,6 +307,13 @@ async fn build_client(addr: &Option<String>) -> Result<Client, Error> {
         ResolvedBusAddr::Tcp(addr) => {
             Ok(t2_bus::transport::tcp::connect(addr.parse::<SocketAddr>()?).await?)
         }
+        #[cfg(not(unix))]
+        ResolvedBusAddr::Unix(_) => {
+            return Err(Error(
+                "Unix sockets are unavailable on this platform".into(),
+            ))
+        }
+        #[cfg(unix)]
         ResolvedBusAddr::Unix(addr) => Ok(t2_bus::transport::unix::connect(&addr).await?),
     }
 }

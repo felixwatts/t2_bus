@@ -5,6 +5,7 @@ pub mod cbor_codec;
 pub mod memory;
 pub mod tcp;
 pub mod tls;
+#[cfg(unix)]
 pub mod unix;
 
 pub trait Transport<TSend, TRecv>:

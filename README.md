@@ -5,7 +5,7 @@ A message bus supporting publish/subscribe and request/response.
 The bus supports three transport types:
 
 - Memory: messages are passed via a memory queue between clients that exist within the same process.
-- Unix: Messages are passed via a Unix socket between clients that exist within the same or different processes on a single host machine.
+- Unix (Unix platforms only): Messages are passed via a Unix socket between clients that exist within the same or different processes on a single host machine.
 - TCP: Messages are passed via a TCP socket between clients that may be on different hosts.
 
 Internally, messages are serialized using the CBOR format and compressed using GZIP if above a certain size threshold.
@@ -17,15 +17,17 @@ Internally, messages are serialized using the CBOR format and compressed using G
 ```rust
 use t2_bus::prelude::*;
 async fn start_server() {
-    let (server_stopper, memory_connector) = ServerBuilder::new()
-        .serve_unix_socket("my_bus".parse().unwrap())
+    let builder = ServerBuilder::new();
+    #[cfg(unix)]
+    let builder = builder.serve_unix_socket("my_bus".parse().unwrap());
+    let (server_stopper, memory_connector) = builder
         .serve_memory()
         .serve_tcp("127.0.0.1:8000".parse().unwrap())
         .build()
         .await
         .unwrap();
 
-    // The server is now listening for connections via the three specified endpoints.
+    // The server is now listening for connections via the configured endpoints.
 
     server_stopper.stop(); // or drop `server_stopper`
 
@@ -37,7 +39,8 @@ Alternatively, if you don't need an in-process bus, you may use the provided com
 
 ```bash
 cargo install --path .
-t2 serve tcp:127.0.0.1:8000 unix:my_bus
+t2 serve tcp:127.0.0.1:8000
+# On Unix you can also add unix:my_bus to the command.
 ```
 
 ### Connect to a server
@@ -45,8 +48,10 @@ t2 serve tcp:127.0.0.1:8000 unix:my_bus
 ```rust
 use t2_bus::prelude::*;
 async fn connect_to_a_server() {
-    let (server_stopper, memory_connector) = ServerBuilder::new()
-        .serve_unix_socket("my_bus".parse().unwrap())
+    let builder = ServerBuilder::new();
+    #[cfg(unix)]
+    let builder = builder.serve_unix_socket("my_bus".parse().unwrap());
+    let (server_stopper, memory_connector) = builder
         .serve_memory()
         .serve_tcp("127.0.0.1:8000".parse().unwrap())
         .build()
@@ -54,8 +59,9 @@ async fn connect_to_a_server() {
         .unwrap();
 
     let memory_client = memory_connector.unwrap().connect().await.unwrap();
+    #[cfg(unix)]
     let unix_socket_client = Connector::new_unix("my_bus".parse().unwrap()).connect().await.unwrap();
-    let tcp_client = Connector::new_tcp("127.0.0.1".parse().unwrap()).connect().await.unwrap();
+    let tcp_client = Connector::new_tcp("127.0.0.1:8000".parse().unwrap()).connect().await.unwrap();
 }
 ```
 

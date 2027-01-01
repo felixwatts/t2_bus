@@ -1,5 +1,7 @@
 use super::core::Core;
 use crate::server::Task;
+#[cfg(unix)]
+use crate::transport::unix::UnixListener;
 use crate::{
     client::connector::Connector,
     err::BusResult,
@@ -7,11 +9,12 @@ use crate::{
     transport::{
         memory::{MemoryConnector, MemoryListener},
         tcp::TcpListener,
-        unix::UnixListener,
     },
 };
 use futures::future::join_all;
-use std::{net::SocketAddr, path::PathBuf};
+use std::net::SocketAddr;
+#[cfg(unix)]
+use std::path::PathBuf;
 use tokio::sync::mpsc::UnboundedSender;
 
 pub struct ServerBuilder {
@@ -29,6 +32,7 @@ impl ServerBuilder {
         ServerBuilder { listeners: vec![] }
     }
 
+    #[cfg(unix)]
     pub fn serve_unix_socket(mut self, addr: PathBuf) -> Self {
         self.listeners.push(ListenerEnum::Unix(addr));
         self
@@ -79,6 +83,7 @@ enum ListenerEnum {
     Memory,
     Tcp(SocketAddr),
     // Tls(TlsListener),
+    #[cfg(unix)]
     Unix(PathBuf),
 }
 
@@ -93,6 +98,7 @@ impl ListenerEnum {
                 let stopper = crate::server::listen::listen(listener, register_channel)?;
                 Ok((stopper, Some(connector)))
             }
+            #[cfg(unix)]
             ListenerEnum::Unix(addr) => {
                 let listener = UnixListener::new(&addr)?;
                 let stopper = crate::server::listen::listen(listener, register_channel)?;
