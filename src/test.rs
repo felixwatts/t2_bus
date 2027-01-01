@@ -1,15 +1,21 @@
+#[cfg(not(unix))]
+use self::setup_local as setup;
 use super::protocol::{PublishProtocol, RequestProtocol};
+#[cfg(unix)]
+use crate::protocol::KEEP_ALIVE_TIMEOUT_S;
 use crate::{
     client::Client,
     err::{BusError, BusResult},
     prelude::ServerBuilder,
-    protocol::{KEEP_ALIVE_TIMEOUT_S, REQUEST_TIMEOUT_S},
+    protocol::REQUEST_TIMEOUT_S,
     stopper::Stopper,
     topic::{Path, Topic},
 };
 use futures::{stream::FuturesUnordered, StreamExt};
 use std::time::{Duration, Instant};
-use tokio::{io::AsyncWriteExt, join, net::UnixStream, task::JoinHandle};
+#[cfg(unix)]
+use tokio::{io::AsyncWriteExt, net::UnixStream};
+use tokio::{join, task::JoinHandle};
 
 #[derive(Clone, Deserialize, Serialize, PartialEq, Debug)]
 struct TestPub(pub String);
@@ -41,10 +47,12 @@ fn t(topic: &str) -> Topic {
     topic.parse().unwrap()
 }
 
+#[cfg(unix)]
 pub(crate) fn unique_addr() -> std::path::PathBuf {
     std::path::PathBuf::from(format!("/tmp/{}", uuid::Uuid::new_v4()))
 }
 
+#[cfg(unix)]
 async fn setup() -> (Client, Client, impl Stopper) {
     let addr = unique_addr();
     let stopper = crate::transport::unix::serve(&addr).unwrap();
@@ -56,7 +64,7 @@ async fn setup() -> (Client, Client, impl Stopper) {
 }
 
 async fn setup_tcp() -> (Client, Client, impl Stopper) {
-    let addr = "localhost:8999";
+    let addr = "127.0.0.1:8999";
     let stopper = crate::transport::tcp::serve(addr).await.unwrap();
 
     let client_1 = crate::transport::tcp::connect(addr).await.unwrap();
@@ -327,6 +335,7 @@ async fn test_unserve() {
     let _ = tokio::try_join!(ping_task).unwrap();
 }
 
+#[cfg(unix)]
 #[tokio::test]
 async fn stress_test_pub_sub() {
     let start = Instant::now();
@@ -485,6 +494,7 @@ async fn test_respond_with_bad_request_id() {
     let _ = tokio::try_join!(ping_task).unwrap();
 }
 
+#[cfg(unix)]
 #[tokio::test]
 async fn malformed_message_does_not_crash_server() {
     let addr = unique_addr();
@@ -524,6 +534,7 @@ async fn malformed_message_does_not_crash_server() {
     stopper.stop().await.unwrap();
 }
 
+#[cfg(unix)]
 #[tokio::test]
 async fn test_multi_transport() {
     let unix_addr = crate::test::unique_addr();
@@ -593,6 +604,7 @@ async fn test_multi_transport() {
     assert_eq!(Err(BusError::ChannelClosed), stopper.stop().await);
 }
 
+#[cfg(unix)]
 #[tokio::test]
 pub async fn test_client_timeout() {
     let addr = unique_addr();
